@@ -1,0 +1,53 @@
+<!doctype html><html lang="th"><head><title>หลังบ้าน ตักไข่</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet"><script src="config.js"></script><script>if(CFG.firebase)document.write(`<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"><\/script><script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"><\/script>`)</script><script src="core.js" defer></script></head><body><div class="wrap">
+<h1>🛠️ หลังบ้าน · ตักไข่ ถุงเงินเภสัช</h1>
+<div class="panel" id="gate"><b>รหัสเข้าหลังบ้าน</b> <input id="pin" type="password" style="padding:8px"> <button class="btn" onclick="login()">เข้าสู่ระบบ</button></div>
+<div id="app" class="hide">
+<div class="tabs"><button id="t1" class="on" onclick="tab(1)">🎁 จัดการของรางวัล</button><button id="t2" onclick="tab(2)">📊 Dashboard</button><button id="t3" onclick="tab(3)">☁️ Backup</button></div>
+<div id="p1"><div class="panel"><div id="sum"></div><div id="rows"></div>
+<div class="add"><input id="nn" placeholder="ชื่อของรางวัล"><input id="nq" type="number" min="0" value="1"><button class="btn" onclick="add()">+ เพิ่ม</button></div></div>
+<button class="btn" onclick="if(confirm('รีเซ็ตไข่ให้กลับมาครบ?'))Store.set('opened',null)">🥚 รีเซ็ตไข่ทั้งหมด</button></div>
+<div id="p2" class="hide"><div class="panel"><div class="stats" id="st"></div></div><div class="panel"><b>ของที่ออกไปแล้ว</b><div id="bars"></div></div>
+<div class="panel"><b>ล่าสุด</b><div id="recent"></div></div>
+<button class="btn" onclick="if(confirm('ล้างประวัติการจับ?'))Store.set('draws',null)">ล้างประวัติ</button></div>
+<div id="p3" class="hide"><div class="panel"><b>☁️ Backup ผ่าน Google Apps Script</b><p id="bst"></p>
+<button class="btn" onclick="doBackup()">☁️ Backup ตอนนี้</button> <button class="btn" onclick="doRestore()">♻️ กู้คืนจาก Backup ล่าสุด</button> <button class="btn" onclick="dl()">⬇️ ดาวน์โหลดไฟล์ JSON</button>
+<p><small>ระบบ backup อัตโนมัติทุกครั้งที่มีการจับรางวัล/แก้ไขข้อมูล (หน่วง 4 วินาที) และทุก 5 นาทีขณะเปิดหน้านี้ ข้อมูลลง Google Sheet แท็บ Prizes, Draws, Backups</small></p></div></div>
+</div></div>
+<script>
+addEventListener('load',()=>{
+window.login=()=>{if(pin.value===CFG.ADMIN_PIN){sessionStorage.ok=1;start()}else alert('รหัสไม่ถูกต้อง')};
+window.tab=n=>[1,2,3].forEach(i=>{$('p'+i).classList.toggle('hide',n!=i);$('t'+i).className=n==i?'on':''});
+window.add=()=>{if(!nn.value.trim())return;Store.push('prizes',{name:nn.value.trim(),qty:+nq.value||0,on:true});nn.value='';nq.value=1};
+let P={},O={},D={},key='';
+function rows(){const ids=Object.keys(P);
+ if(ids.join()!==key){key=ids.join();rows_.innerHTML='';ids.forEach(i=>{const r=document.createElement('div');r.className='row';r.id='r'+i;
+  r.innerHTML='<input type="checkbox" class="on" title="นำไปจับ"><input type="text" class="n"><div class="qty"><button>−</button><input type="number" min="0" class="q"><button>+</button></div><button class="btn" style="padding:4px">🗑</button>';
+  const q=r.querySelector('.q'),bs=r.querySelectorAll('.qty button');
+  r.querySelector('.on').onchange=e=>Store.set('prizes/'+i+'/on',e.target.checked);
+  r.querySelector('.n').onchange=e=>Store.set('prizes/'+i+'/name',e.target.value);
+  q.oninput=()=>Store.set('prizes/'+i+'/qty',Math.max(0,+q.value||0));
+  bs[0].onclick=()=>Store.set('prizes/'+i+'/qty',Math.max(0,(P[i].qty||0)-1));
+  bs[1].onclick=()=>Store.set('prizes/'+i+'/qty',(P[i].qty||0)+1);
+  r.lastChild.onclick=()=>confirm('ลบรายการนี้?')&&Store.set('prizes/'+i,null);
+  rows_.append(r);});}
+ ids.forEach(i=>{const r=$('r'+i);if(!r)return;const n=r.querySelector('.n'),q=r.querySelector('.q');
+  r.querySelector('.on').checked=!!P[i].on;if(document.activeElement!==n)n.value=P[i].name;if(document.activeElement!==q)q.value=P[i].qty;});
+ const pool=ids.filter(i=>P[i].on).reduce((a,i)=>a+(+P[i].qty||0),0),left=CFG.EGGS-Object.keys(O).length;
+ sum.innerHTML='ของรางวัลที่ติ๊กไว้รวม <b>'+pool+'</b> ชิ้น · ไข่เหลือ <b>'+left+'</b> ใบ'+(pool<left?' <span class="warn">⚠️ ของน้อยกว่าไข่</span>':'')+'<br><small>☑ = นำไปจับ · ปรับจำนวนแล้วมีผลกับผู้เล่นทันที</small>';}
+const rows_=$('rows');
+function dash(){const d=Object.values(D),cnt={};d.forEach(x=>cnt[x.prize]=(cnt[x.prize]||0)+1);
+ const mx=Math.max(1,...Object.values(cnt)),left=Object.values(P).filter(p=>p.on).reduce((a,p)=>a+(+p.qty||0),0);
+ st.innerHTML='<div class="stat"><b>'+d.length+'</b>ออกไปแล้ว</div><div class="stat"><b>'+Object.keys(O).length+'</b>ไข่ที่ตักแล้ว</div><div class="stat"><b>'+(CFG.EGGS-Object.keys(O).length)+'</b>ไข่เหลือ</div><div class="stat"><b>'+left+'</b>ของคงเหลือ</div>';
+ bars.innerHTML='';Object.entries(cnt).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{const e=document.createElement('div');e.className='bar';e.innerHTML='<span></span><div><i style="width:'+v/mx*100+'%"></i></div><b>'+v+'</b>';e.firstChild.textContent=k;bars.append(e);});
+ recent.innerHTML='';d.sort((a,b)=>b.t-a.t).slice(0,15).forEach(x=>{const e=document.createElement('div');e.textContent=new Date(x.t).toLocaleTimeString('th-TH')+'  —  '+x.prize;recent.append(e);});}
+window.doBackup=async()=>{try{const t=await Backup.send();bst.textContent='✅ ส่ง backup แล้ว '+new Date(t).toLocaleTimeString('th-TH')}catch(e){bst.textContent='❌ ส่งไม่สำเร็จ ตรวจ BACKUP_URL'}};
+window.doRestore=async()=>{if(!confirm('กู้คืนข้อมูลจาก backup ล่าสุด? ข้อมูลปัจจุบันจะถูกแทนที่'))return;try{await Backup.restore();bst.textContent='✅ กู้คืนสำเร็จ'}catch(e){bst.textContent='❌ กู้คืนไม่สำเร็จ (ยังไม่มี backup หรือ URL/รหัสไม่ถูกต้อง)'}};
+window.dl=async()=>{const d=await Backup.data();const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));l.download='egg-backup-'+Date.now()+'.json';l.click()};
+let first=0;
+function start(){gate.classList.add('hide');app.classList.remove('hide');
+ Store.on('prizes',v=>{P=v||{};rows();dash();if(first++)Backup.soon()});Store.on('opened',v=>{O=v||{};rows();dash()});Store.on('draws',v=>{D=v||{};dash()});
+ bst.textContent=Backup.ok()?(localStorage.lastBackup?'backup ล่าสุด '+new Date(+localStorage.lastBackup).toLocaleString('th-TH'):'เชื่อมต่อ Google Script แล้ว'):'⚠️ ยังไม่ได้ตั้ง BACKUP_URL ใน config.js (ใช้ดาวน์โหลด JSON ไปก่อนได้)';
+ if(Backup.ok())setInterval(()=>Backup.send().catch(()=>{}),300000);}
+if(sessionStorage.ok)start();
+});
+</script></body></html>

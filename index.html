@@ -1,0 +1,38 @@
+<!doctype html><html lang="th"><head><title>ตักไข่ ถุงเงินเภสัช</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet"><script src="config.js"></script><script>if(CFG.firebase)document.write(`<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"><\/script><script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"><\/script>`)</script><script src="mascot.js"></script><script src="core.js" defer></script></head><body>
+<div class="bunting" id="bun"></div><div class="lights" id="lt"></div>
+<div class="sign"><h1>🥚 ตักไข่ ถุงเงินเภสัช 🥚</h1><p id="yr"></p></div><div class="awning"></div>
+<div class="stage">
+<div class="dancers"><span class="note">♪</span><span class="note">♫</span><span class="note">♪</span>
+<div class="d"><img class="mx" alt="ถุงเงินเภสัช"></div><div class="d m"><img class="mx" alt=""></div></div>
+<div class="basin" id="basin"></div>
+<button class="btn big" id="rnd">🎲 กดสุ่มไข่เลย!</button><div class="info" id="info"></div></div>
+<div class="modal" id="m"><div class="card"><img id="fairimg" alt=""><h2>🎊 ยินดีด้วย! คุณได้รับ 🎊</h2><div class="prize" id="pz"></div><button class="btn" onclick="m.classList.remove('show')">ตักต่อเลย!</button></div></div>
+<div class="toast" id="ts"></div>
+<script>
+addEventListener('load',()=>{
+document.querySelectorAll('.mx').forEach(i=>i.src=IMG.xmas);$('fairimg').src=IMG.fair;
+const C=['#e63946','#ffd34d','#2a9d8f','#ff6bb5','#4361ee','#fb8500'];
+bun.innerHTML=Array.from({length:30},(_,i)=>'<i style="background:'+C[i%6]+';animation-delay:'+(i%5)*.2+'s"></i>').join('');
+lt.innerHTML='<b></b>'.repeat(24);yr.textContent=CFG.TITLE_YEAR;
+const P=['#fff1b8','#ffd6e0','#d6f5e3','#ffe0b2','#e1d5ff'];
+const n=CFG.EGGS,cnt=[Math.round(n/7),Math.round(2*n/7)];cnt.push(n-cnt[0]-cnt[1]);
+const RAD=[82,170,255],DUR=[16,24,34];let k=0,html='';
+cnt.forEach((c,ri)=>{const rev=ri%2?' r':'';html+='<div class="ring'+rev+'" style="--d:'+DUR[ri]+'s">';
+ for(let j=0;j<c;j++,k++)html+='<div class="slot" style="--a:'+(j*360/c)+'deg;--r:'+RAD[ri]+'"><button class="egg'+rev+'" id="e'+k+'" style="--d:'+DUR[ri]+'s;background:'+P[k%5]+'"></button></div>';
+ html+='</div>';});
+basin.innerHTML=html;
+let opened={},busy=false;
+const toast=t=>{ts.textContent=t;ts.style.display='block';setTimeout(()=>ts.style.display='none',2200)};
+Store.on('opened',o=>{opened=o||{};let left=0;
+ for(let i=0;i<CFG.EGGS;i++){const e=$('e'+i),op=!!opened[i];if(op&&!e.classList.contains('go'))e.classList.add('open');if(!op)e.classList.remove('open','go');if(!op)left++;}
+ info.textContent=left?'ไข่เหลือ '+left+' / '+CFG.EGGS+' ใบ':'ไข่หมดแล้ว! แล้วพบกันใหม่ 🙏';});
+function confetti(){for(let i=0;i<36;i++){const s=document.createElement('span');s.className='fall';s.textContent=['🎉','✨','🧧','💊','🎊','⭐'][i%6];s.style.left=Math.random()*100+'vw';s.style.animationDelay=Math.random()+'s';document.body.append(s);setTimeout(()=>s.remove(),4500);}}
+async function scoop(n){const b=$('e'+n);if(busy||!b||b.classList.contains('open'))return;busy=true;
+ if(!await claimEgg(n)){busy=false;return toast('ไข่ใบนี้ถูกตักไปแล้ว');}
+ b.classList.add('go');const pr=await drawPrize();
+ if(!pr){Store.set('opened/'+n,null);b.classList.remove('go');toast('ขออภัย ของรางวัลหมดแล้ว');busy=false;return;}
+ setTimeout(()=>{pz.textContent=pr;m.classList.add('show');confetti();b.classList.add('open');busy=false;},650);}
+basin.onclick=ev=>{const b=ev.target.closest('.egg');if(b)scoop(+b.id.slice(1));};
+rnd.onclick=()=>{const free=[...Array(CFG.EGGS).keys()].filter(i=>!opened[i]);if(!free.length)return toast('ไข่หมดแล้ว');scoop(free[Math.random()*free.length|0]);};
+});
+</script></body></html>
